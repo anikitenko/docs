@@ -1,0 +1,241 @@
+---
+title: "DOMInput"
+description: "Generate form input elements, textareas, and select dropdowns for FDO plugin UIs."
+---
+
+`DOMInput` generates HTML form control elements as strings: `<input>`, `<textarea>`, `<select>`, `<option>`, and `<optgroup>`. Unlike most DOM helper classes, `DOMInput` is configured at construction time — the `id`, style options, and extra props you pass to the constructor apply to every element created from that instance.
+
+## Import
+
+```typescript
+import { DOMInput } from "@anikitenko/fdo-sdk";
+```
+
+## Constructor
+
+```typescript
+new DOMInput(
+  id: string,
+  styleOptions?: Partial<typeof DOM.DEFAULT_OPTIONS>,
+  props?: Record<string, any>
+)
+```
+
+<ParamField path="id" type="string" required>
+  The `id` attribute applied to the generated element. Pass an empty string `""` for elements that should not have a specific id (e.g., individual `option` elements).
+</ParamField>
+<ParamField path="styleOptions" type="object">
+  Style options — `classes`, `style`, `disableDefaultClass`. Applied to every element created from this instance.
+</ParamField>
+<ParamField path="props" type="object">
+  Extra HTML attributes merged into every element, such as `placeholder`, `required`, `disabled`, `name`, or `aria-label`.
+</ParamField>
+
+<Note>
+  `DOMInput` extends `DOM` with `selfCloseTag = true`, so `createInput()` produces self-closing `<input />` elements. `createSelect()`, `createOption()`, and `createOptgroup()` handle their own closing tags explicitly.
+</Note>
+
+---
+
+## Methods
+
+### `createInput`
+
+Creates a self-closing `<input />` element.
+
+```typescript
+createInput(type: string): string
+```
+
+<ParamField path="type" type="string" required>
+  The HTML input type: `"text"`, `"password"`, `"email"`, `"number"`, `"checkbox"`, `"radio"`, etc.
+</ParamField>
+
+```typescript
+const input = new DOMInput("username-input", {
+  style: {
+    padding: "8px",
+    border: "1px solid #ccc",
+    borderRadius: "4px",
+    width: "280px",
+  },
+});
+
+const textInput = input.createInput("text");
+const passwordInput = new DOMInput("pass-input", {}, { placeholder: "Password" }).createInput("password");
+```
+
+---
+
+### `createTextarea`
+
+Creates a `<textarea>` element. All style and prop configuration comes from the constructor.
+
+```typescript
+createTextarea(): string
+```
+
+```typescript
+const textarea = new DOMInput("notes-area", {
+  style: { width: "100%", minHeight: "120px", padding: "8px" },
+}, {
+  placeholder: "Enter notes here...",
+  rows: "5",
+}).createTextarea();
+```
+
+---
+
+### `createSelect`
+
+Creates a `<select>` dropdown element with its child `<option>` and `<optgroup>` elements. Optionally accepts a change handler.
+
+```typescript
+createSelect(
+  children: any[],
+  onChange?: Function
+): string
+```
+
+<ParamField path="children" type="any[]" required>
+  The option or optgroup elements — output of `createOption()` or `createOptgroup()`.
+</ParamField>
+<ParamField path="onChange" type="Function">
+  An optional change event handler serialized and attached as `onChange`. Runs in the plugin iframe context — you can access `document` from within it.
+</ParamField>
+
+```typescript
+const selectInstance = new DOMInput("env-select", {});
+
+const opt1 = new DOMInput("", {}).createOption("Production", "prod");
+const opt2 = new DOMInput("", {}).createOption("Staging",    "staging");
+const opt3 = new DOMInput("", {}).createOption("Dev",        "dev", true); // pre-selected
+
+const select = selectInstance.createSelect([opt1, opt2, opt3], () => {
+  const el = document.getElementById("env-select") as HTMLSelectElement;
+  const label = document.getElementById("env-label");
+  if (el && label) {
+    label.textContent = `Selected: ${el.value}`;
+  }
+});
+```
+
+---
+
+### `createOption`
+
+Creates an `<option>` element for use inside a `<select>`.
+
+```typescript
+createOption(
+  label: string,
+  value: string,
+  selected?: boolean,
+  otherProps?: Record<string, any>
+): string
+```
+
+<ParamField path="label" type="string" required>
+  The visible text shown in the dropdown.
+</ParamField>
+<ParamField path="value" type="string" required>
+  The value submitted when this option is selected.
+</ParamField>
+<ParamField path="selected" type="boolean">
+  Whether this option is pre-selected. Defaults to `false`.
+</ParamField>
+<ParamField path="otherProps" type="object">
+  Additional HTML attributes, such as `disabled`.
+</ParamField>
+
+```typescript
+// Placeholder option (pre-selected, no value)
+new DOMInput("", {}).createOption("Select an option...", "", true);
+
+// Regular options
+new DOMInput("", {}).createOption("Option A", "a");
+new DOMInput("", {}).createOption("Option B", "b");
+```
+
+---
+
+### `createOptgroup`
+
+Creates an `<optgroup>` element that groups related options under a label.
+
+```typescript
+createOptgroup(
+  label: string,
+  children: any[],
+  otherProps?: Record<string, any>
+): string
+```
+
+<ParamField path="label" type="string" required>
+  The group heading shown in the dropdown (rendered as the `label` attribute).
+</ParamField>
+<ParamField path="children" type="any[]" required>
+  `option` elements created with `createOption()`.
+</ParamField>
+<ParamField path="otherProps" type="object">
+  Additional HTML attributes, such as `disabled`.
+</ParamField>
+
+---
+
+## Grouped select example
+
+```typescript
+import { DOMInput } from "@anikitenko/fdo-sdk";
+
+const groupOpt1 = new DOMInput("", {}).createOption("Item 1", "1");
+const groupOpt2 = new DOMInput("", {}).createOption("Item 2", "2");
+const optgroup1 = new DOMInput("", {}).createOptgroup("Group 1", [groupOpt1, groupOpt2]);
+
+const groupOpt3 = new DOMInput("", {}).createOption("Item 3", "3");
+const groupOpt4 = new DOMInput("", {}).createOption("Item 4", "4");
+const optgroup2 = new DOMInput("", {}).createOptgroup("Group 2", [groupOpt3, groupOpt4]);
+
+const groupedSelect = new DOMInput("grouped-select", {}).createSelect([optgroup1, optgroup2]);
+```
+
+## Full form example
+
+```typescript
+import { DOMInput, DOMText, DOMNested, DOMButton } from "@anikitenko/fdo-sdk";
+
+const text   = new DOMText();
+const nested = new DOMNested();
+const button = new DOMButton();
+const input  = new DOMInput("username-input", {
+  style: { padding: "8px", border: "1px solid #ccc", borderRadius: "4px", width: "280px" },
+});
+
+const form = nested.createForm(
+  [
+    text.createLabelText("Operator name", "username-input", {
+      style: { display: "block", marginBottom: "6px", fontWeight: "600" },
+    }),
+    input.createInput("text"),
+    nested.createBlockDiv(
+      [
+        button.createButton(
+          "Register Session",
+          () => {},
+          { style: { marginTop: "12px", padding: "8px 12px" } },
+          "register-session-button"
+        ),
+      ],
+      { style: { marginTop: "8px" } }
+    ),
+  ],
+  {
+    customAttributes: { onsubmit: "event.preventDefault();" },
+    style: { padding: "12px", border: "1px solid #d9e2ef", borderRadius: "6px" },
+  }
+);
+```
+
+<Tip>
+  Use a separate `DOMInput` instance per distinct form control, with a unique `id`. Share a single reusable `DOMInput("", {})` instance for generating `option` and `optgroup` elements that don't need individual ids.
+</Tip>

@@ -1,0 +1,532 @@
+---
+title: "PluginRegistry"
+description: "Static registry that coordinates plugin lifecycle, handlers, stores, capabilities, and diagnostics. All methods are static — you never instantiate PluginRegistry directly."
+keywords: ["PluginRegistry", "handlers", "store", "capabilities", "diagnostics", "lifecycle"]
+---
+
+`PluginRegistry` is the central coordinator for your plugin's runtime. You interact with it to register message handlers, access key-value stores, configure storage and capabilities, and retrieve diagnostics. All methods are static.
+
+<Note>
+  You do not call `registerPlugin` yourself — the `FDO_SDK` constructor does this automatically when you instantiate your plugin class.
+</Note>
+
+---
+
+## Constants
+
+### `DIAGNOSTICS_HANDLER`
+
+```typescript
+public static readonly DIAGNOSTICS_HANDLER = "__sdk.getDiagnostics"
+```
+
+The reserved handler name the SDK registers internally for host-initiated diagnostics requests. Do not register a handler under this name.
+
+---
+
+## Plugin registration
+
+### `registerPlugin()`
+
+```typescript
+public static registerPlugin(plugin: FDO_SDK): void
+```
+
+Registers a plugin instance as the active plugin. Called automatically by the `FDO_SDK` constructor — you do not call this directly.
+
+<ParamField body="plugin" type="FDO_SDK" required>
+  The plugin instance to register. Only one plugin instance is active at a time.
+</ParamField>
+
+---
+
+## Handler registration
+
+### `registerHandler()`
+
+```typescript
+public static registerHandler(name: string, handler: PluginHandler): void
+```
+
+Registers a named message handler. The FDO host dispatches `UI_MESSAGE` events to your plugin by handler name.
+
+<ParamField body="name" type="string" required>
+  A unique handler name. Use dot-separated namespacing to avoid collisions (e.g., `"my-plugin.action.run"`).
+</ParamField>
+
+<ParamField body="handler" type="PluginHandler" required>
+  A function that receives the message payload and returns a result or a `Promise` of a result. See the [PluginHandler type](/api/fdo-interface#pluginhandler).
+</ParamField>
+
+```typescript
+PluginRegistry.registerHandler("my-plugin.greet", async (data) => {
+  const { name } = data as { name: string };
+  return { message: `Hello, ${name}!` };
+});
+```
+
+<Tip>
+  Register all handlers inside your `init()` method so they are available before the host sends any messages.
+</Tip>
+
+---
+
+### `clearHandler()`
+
+```typescript
+public static clearHandler(name: string): void
+```
+
+Removes a previously registered handler by name. Has no effect if the handler does not exist.
+
+<ParamField body="name" type="string" required>
+  The name of the handler to remove.
+</ParamField>
+
+```typescript
+PluginRegistry.clearHandler("my-plugin.greet");
+```
+
+---
+
+### `clearAllHandlers()`
+
+```typescript
+public static clearAllHandlers(): void
+```
+
+Removes all registered handlers. Use this when you need to fully reset handler state.
+
+```typescript
+PluginRegistry.clearAllHandlers();
+```
+
+---
+
+## Store access
+
+### `useStore()`
+
+```typescript
+public static useStore(name?: string): StoreType
+```
+
+Returns a scoped store instance by name. If the named store is not registered, falls back to `"default"` with a warning.
+
+<ParamField body="name" type="string" default='"default"'>
+  The store name. Built-in options are `"default"` (in-memory) and `"json"` (persistent, file-backed).
+</ParamField>
+
+**Returns:** [`StoreType`](#storetype-interface) — a scoped key-value store instance.
+
+<Warning>
+  The `"json"` store requires the `storage.json` capability to be granted and a configured storage root. Using it without these throws an error.
+</Warning>
+
+```typescript
+// In-memory store (default)
+const store = PluginRegistry.useStore();
+store.set("last-run", new Date().toISOString());
+
+// Persistent JSON store
+const jsonStore = PluginRegistry.useStore("json");
+jsonStore.set("user-preference", "dark");
+const pref = jsonStore.get<string>("user-preference");
+```
+
+#### `StoreType` interface
+
+All store instances expose the following methods:
+
+<AccordionGroup>
+  <Accordion title="get()">
+    ```typescript
+    get<T = unknown>(key: string): T | undefined
+    ```
+
+    Retrieves the value stored under `key`, typed as `T`. Returns `undefined` if the key does not exist.
+
+    ```typescript
+    const value = store.get<string>("my-key");
+    ```
+  </Accordion>
+
+  <Accordion title="set()">
+    ```typescript
+    set<T = unknown>(key: string, value: T): void
+    ```
+
+    Stores `value` under `key`. Overwrites any existing value.
+
+    ```typescript
+    store.set("count", 42);
+    ```
+  </Accordion>
+
+  <Accordion title="remove()">
+    ```typescript
+    remove(key: string): void
+    ```
+
+    Deletes the entry for `key`. Has no effect if the key does not exist.
+
+    ```typescript
+    store.remove("session-token");
+    ```
+  </Accordion>
+
+  <Accordion title="clear()">
+    ```typescript
+    clear(): void
+    ```
+
+    Removes all entries from the store scope.
+
+    ```typescript
+    store.clear();
+    ```
+  </Accordion>
+
+  <Accordion title="has()">
+    ```typescript
+    has(key: string): boolean
+    ```
+
+    Returns `true` if `key` exists in the store.
+
+    ```typescript
+    if (store.has("initialized")) {
+      // skip first-run setup
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="keys()">
+    ```typescript
+    keys(): string[]
+    ```
+
+    Returns all keys currently in the store scope.
+
+    ```typescript
+    const allKeys = store.keys();
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+### `registerStore()`
+
+```typescript
+public static registerStore(name: string, storeRegistration: StoreRegistration): void
+```
+
+Registers a custom store factory or store instance under a given name. The name must not conflict with an already-registered store.
+
+<ParamField body="name" type="string" required>
+  A unique name for the store. Must not already be registered.
+</ParamField>
+
+<ParamField body="storeRegistration" type="StoreRegistration" required>
+  Either a `StoreType` instance or a `StoreFactory` function `(context: StoreFactoryContext) => StoreType`.
+</ParamField>
+
+```typescript
+import { PluginRegistry } from "@anikitenko/fdo-sdk";
+import type { StoreType } from "@anikitenko/fdo-sdk";
+
+const myStore: StoreType = {
+  get: (key) => myBackend.get(key),
+  set: (key, value) => myBackend.set(key, value),
+  remove: (key) => myBackend.delete(key),
+  clear: () => myBackend.clear(),
+  has: (key) => myBackend.has(key),
+  keys: () => myBackend.keys(),
+};
+
+PluginRegistry.registerStore("my-backend", myStore);
+```
+
+---
+
+### `clearAllStoreInstances()`
+
+```typescript
+public static clearAllStoreInstances(): void
+```
+
+Disposes and removes all active store instances across all plugin scopes. Calls `flush()` and `dispose()` on each store if they implement those lifecycle hooks. Primarily used in tests.
+
+```typescript
+PluginRegistry.clearAllStoreInstances();
+```
+
+---
+
+## Storage configuration
+
+### `configureStorage()`
+
+```typescript
+public static configureStorage(configuration: StorageConfiguration): void
+```
+
+Sets the storage root directory used by the `"json"` persistent store. You can also set the `FDO_SDK_STORAGE_ROOT` environment variable instead.
+
+<ParamField body="configuration" type="StorageConfiguration" required>
+  <Expandable title="properties">
+    <ResponseField name="rootDir" type="string">
+      Absolute path to the directory where plugin stores persist their data. Each plugin is namespaced within this root.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+```typescript
+PluginRegistry.configureStorage({
+  rootDir: "/var/lib/fdo-plugins",
+});
+```
+
+---
+
+## Capability configuration
+
+### `configureCapabilities()`
+
+```typescript
+public static configureCapabilities(configuration: CapabilityConfiguration): void
+```
+
+Grants capabilities to the plugin at runtime. The FDO host typically calls this during `PLUGIN_INIT` — you call it directly only in tests or host adapter code.
+
+<ParamField body="configuration" type="CapabilityConfiguration" required>
+  <Expandable title="properties">
+    <ResponseField name="granted" type="PluginCapability[]" required>
+      An array of capability strings to grant. See [PluginCapability](/api/fdo-interface#plugincapability) for the full union type.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+```typescript
+PluginRegistry.configureCapabilities({
+  granted: ["storage.json", "system.process.exec"],
+});
+```
+
+---
+
+## UI configuration
+
+### `getQuickActions()`
+
+```typescript
+public static getQuickActions(): QuickAction[]
+```
+
+Returns the quick actions defined by the plugin via the `QuickActionMixin`. Returns an empty array if the plugin does not define quick actions.
+
+**Returns:** [`QuickAction[]`](/api/fdo-interface#quickaction)
+
+```typescript
+const actions = PluginRegistry.getQuickActions();
+```
+
+---
+
+### `getSidePanelConfig()`
+
+```typescript
+public static getSidePanelConfig(): SidePanelConfig | null
+```
+
+Returns the side panel configuration defined by the plugin via the `SidePanelMixin`, or `null` if not configured.
+
+**Returns:** [`SidePanelConfig`](/api/fdo-interface#sidepanelconfig) `| null`
+
+```typescript
+const panel = PluginRegistry.getSidePanelConfig();
+```
+
+---
+
+## Host-facing lifecycle methods
+
+These methods are called by the FDO host. You do not call them from plugin code.
+
+### `callInit()`
+
+```typescript
+public static callInit(): void
+```
+
+Invokes the registered plugin's `init()` method. Increments the internal init counter and emits lifecycle events. Throws if `init()` throws.
+
+---
+
+### `callRenderer()`
+
+```typescript
+public static callRenderer(): SerializedRenderPayload | NullableSerializedRenderPayload
+```
+
+Invokes the registered plugin's `serializeRender()` and `serializeRenderOnLoad()` methods and returns the combined payload. Returns `{ render: undefined, onLoad: undefined }` if no plugin is registered.
+
+**Returns:**
+
+<ResponseField name="render" type="string | undefined" required>
+  JSON-serialized output of `render()`.
+</ResponseField>
+
+<ResponseField name="onLoad" type="string | undefined" required>
+  JSON-serialized output of `renderOnLoad()`.
+</ResponseField>
+
+---
+
+### `callHandler()`
+
+```typescript
+public static async callHandler(name: string, data: unknown): Promise<unknown>
+```
+
+Invokes the named handler with the provided data. Returns `null` if the handler does not exist or if the handler throws.
+
+<ParamField body="name" type="string" required>
+  The handler name to invoke.
+</ParamField>
+
+<ParamField body="data" type="unknown" required>
+  The payload to pass to the handler.
+</ParamField>
+
+**Returns:** `Promise<unknown>` — the handler's return value, or `null` on error or if not found.
+
+---
+
+### `assertHostApiCompatibility()`
+
+```typescript
+public static assertHostApiCompatibility(hostApiVersion?: string): void
+```
+
+Validates that the host's API major version matches the SDK's `API_VERSION`. Throws if the major versions differ. If `hostApiVersion` is `undefined`, this is a no-op.
+
+<ParamField body="hostApiVersion" type="string">
+  The API version string provided by the host, e.g. `"1.0.0"`. Must follow `major.minor.patch` format.
+</ParamField>
+
+```typescript
+PluginRegistry.assertHostApiCompatibility("1.2.0"); // passes — major matches
+PluginRegistry.assertHostApiCompatibility("2.0.0"); // throws — major mismatch
+```
+
+---
+
+## Diagnostics
+
+### `getDiagnostics()`
+
+```typescript
+public static getDiagnostics(request?: PluginDiagnosticsRequest): PluginDiagnostics
+```
+
+Returns a structured snapshot of the plugin's current health, capability state, registered handlers and stores, and recent notifications.
+
+<ParamField body="request" type="PluginDiagnosticsRequest">
+  <Expandable title="properties">
+    <ResponseField name="notificationsLimit" type="number" default="20">
+      Maximum number of recent notifications to include in the response.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+**Returns:** `PluginDiagnostics` — a structured object with the following shape:
+
+<ResponseField name="apiVersion" type="string">
+  The SDK API version at the time of the diagnostic snapshot.
+</ResponseField>
+
+<ResponseField name="pluginId" type="string">
+  The scoped identifier derived from plugin metadata.
+</ResponseField>
+
+<ResponseField name="metadata" type="PluginMetadata | null">
+  The plugin's registered metadata, or `null` if metadata is unavailable.
+</ResponseField>
+
+<ResponseField name="health" type="object">
+  <Expandable title="properties">
+    <ResponseField name="status" type='"healthy" | "degraded"'>
+      `"degraded"` if any errors have been recorded; otherwise `"healthy"`.
+    </ResponseField>
+    <ResponseField name="startedAt" type="string">ISO 8601 timestamp when the diagnostics state was created.</ResponseField>
+    <ResponseField name="lastInitAt" type="string">ISO 8601 timestamp of the last successful `init()` call.</ResponseField>
+    <ResponseField name="lastRenderAt" type="string">ISO 8601 timestamp of the last successful render.</ResponseField>
+    <ResponseField name="lastHandlerAt" type="string">ISO 8601 timestamp of the last handler invocation.</ResponseField>
+    <ResponseField name="lastErrorAt" type="string">ISO 8601 timestamp of the last recorded error.</ResponseField>
+    <ResponseField name="lastErrorMessage" type="string">Message of the last recorded error.</ResponseField>
+    <ResponseField name="initCount" type="number">Total number of successful `init()` calls.</ResponseField>
+    <ResponseField name="renderCount" type="number">Total number of successful renders.</ResponseField>
+    <ResponseField name="handlerCount" type="number">Total number of successful handler invocations.</ResponseField>
+    <ResponseField name="errorCount" type="number">Total number of recorded errors.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="capabilities" type="object">
+  <Expandable title="properties">
+    <ResponseField name="diagnosticsHandler" type="string">The reserved diagnostics handler name.</ResponseField>
+    <ResponseField name="registeredHandlers" type="string[]">Sorted list of registered handler names.</ResponseField>
+    <ResponseField name="registeredStores" type="string[]">Sorted list of registered store names.</ResponseField>
+    <ResponseField name="quickActionsCount" type="number">Number of quick actions defined by the plugin.</ResponseField>
+    <ResponseField name="hasSidePanel" type="boolean">Whether the plugin defines a side panel.</ResponseField>
+    <ResponseField name="stores" type="PluginStoreDiagnostic[]">Active store instances and their capability metadata.</ResponseField>
+    <ResponseField name="declaration" type="object">Capability declaration audit: declared, missing, and undeclared-but-granted capabilities.</ResponseField>
+    <ResponseField name="permissions" type="object">Granted capabilities plus per-capability usage and denial counters.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="notifications" type="object">
+  <Expandable title="properties">
+    <ResponseField name="count" type="number">Total notifications captured.</ResponseField>
+    <ResponseField name="capacity" type="number">Maximum notification buffer size.</ResponseField>
+    <ResponseField name="recent" type="PluginDiagnosticNotification[]">Most recent notifications up to `notificationsLimit`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+```typescript
+const diagnostics = PluginRegistry.getDiagnostics({ notificationsLimit: 10 });
+console.log(diagnostics.health.status); // "healthy" or "degraded"
+```
+
+---
+
+## Utility
+
+### `getPluginScopeForLogging()`
+
+```typescript
+public static getPluginScopeForLogging(plugin?: FDO_SDK | null): string
+```
+
+Returns the logging scope identifier for the given plugin instance, derived from its metadata. Returns `"anonymous-plugin"` if metadata is unavailable.
+
+<ParamField body="plugin" type="FDO_SDK | null">
+  The plugin instance to resolve a scope for. Defaults to the currently registered plugin if omitted.
+</ParamField>
+
+**Returns:** `string` — the plugin's scoped identifier used in log context.
+
+---
+
+### `clearPlugin()`
+
+```typescript
+public static clearPlugin(): void
+```
+
+Deregisters the current plugin instance, disposes its store scope, and resets diagnostics state. Primarily used in tests.
+
+```typescript
+PluginRegistry.clearPlugin();
+```

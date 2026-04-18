@@ -1,0 +1,63 @@
+---
+title: "FDO SDK"
+description: "Build powerful plugins for the FlexDevOps desktop application"
+---
+
+Welcome to the FDO SDK — the official toolkit for building plugins (application modules) for the FlexDevOps (FDO) desktop application. Create anything from simple UI widgets to full-featured operator panels for Docker, Kubernetes, Terraform, and more.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Build and run your first plugin in minutes
+  </Card>
+  <Card title="Plugin Lifecycle" icon="rotate" href="/concepts/plugin-lifecycle">
+    Understand how FDO loads and runs your plugin
+  </Card>
+  <Card title="UI Rendering" icon="paintbrush" href="/guides/ui-rendering">
+    Build rich plugin UIs with DOM helpers and injected libraries
+  </Card>
+  <Card title="Operator Plugins" icon="terminal" href="/operator/overview">
+    Build Docker, Kubernetes, Terraform, and other operator panels
+  </Card>
+</CardGroup>
+
+## Get started in 4 steps
+
+<Steps>
+  <Step title="Install the SDK">
+    ```bash
+    npm install @anikitenko/fdo-sdk
+    ```
+  </Step>
+  <Step title="Create your plugin class">
+    Extend `FDO_SDK`, implement `FDOInterface`, and define your `metadata`, `init()`, and `render()` methods.
+  </Step>
+  <Step title="Build your UI">
+    Return an HTML string from `render()` using DOM helpers or raw HTML. Use host-injected libraries like ACE Editor, Notyf, and FontAwesome.
+  </Step>
+  <Step title="Add capabilities">
+    Declare and use capabilities like persistent storage, privileged file system access, or scoped process execution.
+  </Step>
+</Steps>
+
+## Explore the docs
+
+<CardGroup cols={3}>
+  <Card title="Installation" icon="box" href="/installation">
+    Prerequisites and install options
+  </Card>
+  <Card title="Core Concepts" icon="book" href="/concepts/plugin-lifecycle">
+    Lifecycle, runtime model, capabilities
+  </Card>
+  <Card title="Storage" icon="database" href="/guides/storage">
+    In-memory and persistent plugin storage
+  </Card>
+  <Card title="Logging" icon="list" href="/guides/logging">
+    Structured logging with correlation IDs
+  </Card>
+  <Card title="Privileged Actions" icon="shield" href="/operator/privileged-actions">
+    Host-mediated filesystem and process access
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/fdo-sdk-class">
+    Full API documentation for all exports
+  </Card>
+</CardGroup>

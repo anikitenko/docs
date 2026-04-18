@@ -1,0 +1,138 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "FDO SDK",
+  "projectDescription": "A TypeScript SDK for building plugins (application modules) for the FlexDevOps (FDO) desktop application.",
+  "theme": "luma",
+  "primaryColor": "#2563EB",
+  "lightColor": "#EFF6FF",
+  "darkColor": "#1E40AF",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/plugin-lifecycle",
+              "concepts/runtime-model",
+              "concepts/capabilities"
+            ]
+          },
+          {
+            "group": "Building Plugins",
+            "pages": [
+              "guides/basic-plugin",
+              "guides/ui-rendering",
+              "guides/storage",
+              "guides/logging",
+              "guides/ipc-handlers"
+            ]
+          },
+          {
+            "group": "UI Extensions",
+            "pages": [
+              "ui/dom-helpers",
+              "ui/injected-libraries",
+              "ui/quick-actions",
+              "ui/side-panel"
+            ]
+          },
+          {
+            "group": "Operator Plugins",
+            "pages": [
+              "operator/overview",
+              "operator/privileged-actions",
+              "operator/tool-presets",
+              "operator/workflows"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/fdo-sdk-class",
+              "api/plugin-registry",
+              "api/fdo-interface"
+            ]
+          },
+          {
+            "group": "DOM Helpers",
+            "pages": [
+              "api/dom-overview",
+              "api/dom-text",
+              "api/dom-button",
+              "api/dom-table",
+              "api/dom-input",
+              "api/dom-media"
+            ]
+          },
+          {
+            "group": "Privileged Actions",
+            "pages": [
+              "api/capabilities",
+              "api/privileged-actions",
+              "api/operator-tooling"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Abstract base class (FDO_SDK) with init/render/renderOnLoad lifecycle hooks",
+    "Plugin metadata and BlueprintJS v6 icon validation",
+    "In-memory and JSON-backed persistent storage via PluginRegistry",
+    "Structured logging with correlation IDs and log levels",
+    "IPC handler registration for UI-to-backend communication",
+    "Capability-gated privileged actions (filesystem, process execution, hosts file)",
+    "Operator tool presets for Docker, Kubernetes, Helm, Terraform, and more",
+    "Scoped workflow support for multi-step preview/apply flows",
+    "Rich DOM helper classes for building plugin UI (tables, forms, media, semantic HTML)",
+    "Host-injected UI libraries (ACE Editor, Highlight.js, Notyf, FontAwesome, Split Grid)",
+    "QuickActionMixin and SidePanelMixin for UI extension points",
+    "Runtime diagnostics and health reporting via PluginRegistry.getDiagnostics"
+  ],
+  "publicApiSurface": [
+    "FDO_SDK (base class: init, render, renderOnLoad, log, info, warn, debug, error, event, getLogDirectory)",
+    "FDOInterface (interface: init, render, renderOnLoad, declareCapabilities)",
+    "PluginMetadata (interface: id, name, version, author, description, icon)",
+    "PluginRegistry.registerHandler(name, handler)",
+    "PluginRegistry.useStore('default' | 'json')",
+    "PluginRegistry.configureStorage({ rootDir })",
+    "PluginRegistry.configureCapabilities(configuration)",
+    "PluginRegistry.getDiagnostics(request)",
+    "QuickActionMixin",
+    "SidePanelMixin",
+    "DOMText, DOMButton, DOMLink, DOMTable, DOMInput, DOMMedia, DOMSemantic, DOMNested, DOMMisc",
+    "requestPrivilegedAction(request, options)",
+    "requestScopedProcessExec(scope, payload, options)",
+    "requestScopedWorkflow(scope, payload, options)",
+    "requestOperatorTool(presetId, payload, options)",
+    "getOperatorToolPreset(presetId)",
+    "listOperatorToolPresets()",
+    "createOperatorToolCapabilityPreset(presetId)",
+    "createProcessCapabilityBundle(scopeIds)",
+    "createFilesystemCapabilityBundle(scopeIds)",
+    "createWorkflowCapabilityBundle(scopeIds)",
+    "describeCapability(capability)",
+    "parseMissingCapabilityError(error)",
+    "validateHostPrivilegedActionRequest(request)",
+    "validatePluginMetadata(metadata)",
+    "runWithSudo(command, options)",
+    "atomicWriteFile(path, data, options)",
+    "BLUEPRINT_V6_ICON_NAMES, isBlueprintV6IconName(name)"
+  ]
+}

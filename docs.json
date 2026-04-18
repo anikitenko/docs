@@ -1,0 +1,101 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "name": "FDO SDK",
+  "theme": "luma",
+  "colors": {
+    "primary": "#2563EB",
+    "light": "#EFF6FF",
+    "dark": "#1E40AF"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/anikitenko/fdo-sdk"
+    }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/plugin-lifecycle",
+              "concepts/runtime-model",
+              "concepts/capabilities"
+            ]
+          },
+          {
+            "group": "Building Plugins",
+            "pages": [
+              "guides/basic-plugin",
+              "guides/ui-rendering",
+              "guides/storage",
+              "guides/logging",
+              "guides/ipc-handlers"
+            ]
+          },
+          {
+            "group": "UI Extensions",
+            "pages": [
+              "ui/dom-helpers",
+              "ui/injected-libraries",
+              "ui/quick-actions",
+              "ui/side-panel"
+            ]
+          },
+          {
+            "group": "Operator Plugins",
+            "pages": [
+              "operator/overview",
+              "operator/privileged-actions",
+              "operator/tool-presets",
+              "operator/workflows"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/fdo-sdk-class",
+              "api/plugin-registry",
+              "api/fdo-interface"
+            ]
+          },
+          {
+            "group": "DOM Helpers",
+            "pages": [
+              "api/dom-overview",
+              "api/dom-text",
+              "api/dom-button",
+              "api/dom-table",
+              "api/dom-input",
+              "api/dom-media"
+            ]
+          },
+          {
+            "group": "Privileged Actions",
+            "pages": [
+              "api/capabilities",
+              "api/privileged-actions",
+              "api/operator-tooling"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,367 @@
+---
+title: "FDO_SDK Class"
+description: "The abstract base class for all FDO plugins. Extend FDO_SDK to create your plugin, then implement init() and render()."
+keywords: ["FDO_SDK", "plugin", "base class", "lifecycle", "logging"]
+---
+
+`FDO_SDK` is the abstract base class every plugin must extend. When you instantiate your subclass, the SDK automatically registers the plugin with `PluginRegistry` and emits an `init` event to the FDO host.
+
+## Complete example
+
+```typescript
+import { FDO_SDK, PluginRegistry } from "@anikitenko/fdo-sdk";
+import type { PluginMetadata } from "@anikitenko/fdo-sdk";
+
+export class MyPlugin extends FDO_SDK {
+  public metadata: PluginMetadata = {
+    id: "my-plugin",
+    name: "My Plugin",
+    version: "1.0.0",
+    author: "acme",
+    description: "A minimal FDO plugin example.",
+    icon: "cube",
+  };
+
+  init(): void {
+    PluginRegistry.registerHandler("my-plugin.greet", async (data) => {
+      return { message: `Hello, ${(data as { name: string }).name}!` };
+    });
+    this.log("Plugin initialized.");
+  }
+
+  render(): string {
+    return `<div class="fdo-plugin"><h1>Hello from MyPlugin</h1></div>`;
+  }
+
+  renderOnLoad(): string {
+    return `() => { console.log("MyPlugin UI loaded"); }`;
+  }
+}
+
+export default new MyPlugin();
+```
+
+---
+
+## Static members
+
+### `API_VERSION`
+
+```typescript
+public static readonly API_VERSION: string = "1.0.0"
+```
+
+The current SDK API version in `major.minor.patch` format. The FDO host validates major-version compatibility against this value at plugin init time.
+
+### `TYPE_TAG`
+
+```typescript
+static readonly TYPE_TAG: symbol
+```
+
+A unique `Symbol` used internally to identify `FDO_SDK` instances. You do not use this directly.
+
+---
+
+## Constructor
+
+```typescript
+constructor()
+```
+
+Instantiating your plugin subclass automatically registers it with `PluginRegistry` and emits the `init` event to the host. You should never call `super()` with arguments — just call `super()` from your subclass constructor (or omit the constructor entirely if you have no setup logic).
+
+<Note>
+  Instantiate your plugin exactly once, at module load time. Registering multiple instances of the same plugin class in one module produces undefined behavior.
+</Note>
+
+---
+
+## Lifecycle methods
+
+### `init()`
+
+```typescript
+public init(): void
+```
+
+Called by the FDO host after the plugin is loaded. You must override this method — the base implementation throws immediately.
+
+Use `init()` to register handlers, configure stores, and perform any one-time setup your plugin needs.
+
+<Warning>
+  The base class throws an `Error` if `init()` is not overridden. Your subclass must provide its own implementation.
+</Warning>
+
+```typescript
+init(): void {
+  PluginRegistry.registerHandler("my-plugin.ping", async () => {
+    return { pong: true };
+  });
+  this.log("ready");
+}
+```
+
+---
+
+### `render()`
+
+```typescript
+public render(): string
+```
+
+Called by the FDO host to obtain the plugin's UI. You must override this method — the base implementation throws immediately.
+
+Return a complete HTML string. The host renders it inside a sandboxed iframe. `render()` must be synchronous; returning a `Promise` throws a runtime error.
+
+<Warning>
+  The base class throws an `Error` if `render()` is not overridden. Do not return a `Promise` — async render is not supported.
+</Warning>
+
+```typescript
+render(): string {
+  return `
+    <div style="font-family: sans-serif; padding: 1rem;">
+      <h2>Status: OK</h2>
+      <p>Plugin is running.</p>
+    </div>
+  `;
+}
+```
+
+---
+
+### `renderOnLoad()`
+
+```typescript
+public renderOnLoad(): string
+```
+
+Override this method to return a JavaScript function string that the host executes after your plugin UI loads in the iframe. The default implementation returns `'() => {}'`.
+
+The return value must be a synchronous string representation of a function. The host evaluates it in the iframe context.
+
+```typescript
+renderOnLoad(): string {
+  return `() => {
+    document.getElementById("status").textContent = "Loaded at " + new Date().toLocaleTimeString();
+  }`;
+}
+```
+
+---
+
+### `serializeRender()`
+
+```typescript
+public serializeRender(): string
+```
+
+Serializes the output of `render()` for host transport. The FDO host calls this method — you do not call it yourself.
+
+Override `render()`, not this method. If `render()` returns a `Promise`, this method throws.
+
+**Returns:** A JSON-serialized string of the `render()` output.
+
+---
+
+### `serializeRenderOnLoad()`
+
+```typescript
+public serializeRenderOnLoad(): string
+```
+
+Serializes the output of `renderOnLoad()` for host transport. The FDO host calls this method — you do not call it yourself.
+
+Override `renderOnLoad()`, not this method. If `renderOnLoad()` returns a `Promise`, this method throws.
+
+**Returns:** A JSON-serialized string of the `renderOnLoad()` output.
+
+---
+
+## Logging methods
+
+All logging methods write to the plugin's scoped log file and are safe to call from anywhere inside your plugin class.
+
+### `log()`
+
+```typescript
+public log(message: string): void
+```
+
+<ParamField body="message" type="string" required>
+  The message to write at the default log level.
+</ParamField>
+
+```typescript
+this.log("Handler registered successfully.");
+```
+
+---
+
+### `error()`
+
+```typescript
+public error(error: Error): void
+```
+
+<ParamField body="error" type="Error" required>
+  An `Error` object. The message and stack trace are both captured.
+</ParamField>
+
+```typescript
+try {
+  riskyOperation();
+} catch (err) {
+  this.error(err instanceof Error ? err : new Error(String(err)));
+}
+```
+
+---
+
+### `info()`
+
+```typescript
+public info(message: string, ...meta: unknown[]): void
+```
+
+<ParamField body="message" type="string" required>
+  The log message.
+</ParamField>
+
+<ParamField body="meta" type="unknown[]">
+  Optional additional metadata values to attach to the log entry.
+</ParamField>
+
+```typescript
+this.info("User action received", { action: "click", target: "submit" });
+```
+
+---
+
+### `warn()`
+
+```typescript
+public warn(message: string, ...meta: unknown[]): void
+```
+
+<ParamField body="message" type="string" required>
+  The warning message.
+</ParamField>
+
+<ParamField body="meta" type="unknown[]">
+  Optional additional metadata values.
+</ParamField>
+
+```typescript
+this.warn("Config value missing, using default.", { key: "timeout" });
+```
+
+---
+
+### `debug()`
+
+```typescript
+public debug(message: string, ...meta: unknown[]): void
+```
+
+<ParamField body="message" type="string" required>
+  The debug message.
+</ParamField>
+
+<ParamField body="meta" type="unknown[]">
+  Optional additional metadata values.
+</ParamField>
+
+```typescript
+this.debug("Handler invoked", { handler: "my-plugin.greet", input });
+```
+
+---
+
+### `verbose()`
+
+```typescript
+public verbose(message: string, ...meta: unknown[]): void
+```
+
+<ParamField body="message" type="string" required>
+  The verbose-level message.
+</ParamField>
+
+<ParamField body="meta" type="unknown[]">
+  Optional additional metadata values.
+</ParamField>
+
+```typescript
+this.verbose("Detailed trace", { step: 1, payload });
+```
+
+---
+
+### `silly()`
+
+```typescript
+public silly(message: string, ...meta: unknown[]): void
+```
+
+<ParamField body="message" type="string" required>
+  The silly-level message (most verbose).
+</ParamField>
+
+<ParamField body="meta" type="unknown[]">
+  Optional additional metadata values.
+</ParamField>
+
+```typescript
+this.silly("Raw buffer dump", rawBytes);
+```
+
+---
+
+## Event tracking
+
+### `event()`
+
+```typescript
+public event(name: string, payload?: Record<string, unknown>): string
+```
+
+Emits a named structured event to the plugin log and returns a correlation ID you can use to trace related log entries.
+
+<ParamField body="name" type="string" required>
+  The event name. Use dot-separated namespacing (e.g., `"my-plugin.action.start"`).
+</ParamField>
+
+<ParamField body="payload" type="Record<string, unknown>">
+  Optional key-value metadata to attach to the event. Defaults to `{}`.
+</ParamField>
+
+**Returns:** `string` — a correlation ID for the emitted event.
+
+```typescript
+const correlationId = this.event("my-plugin.export.start", {
+  format: "csv",
+  rowCount: 1000,
+});
+this.info("Export started", { correlationId });
+```
+
+---
+
+## Log directory
+
+### `getLogDirectory()`
+
+```typescript
+public getLogDirectory(): string
+```
+
+Returns the absolute path of the directory where the plugin's log files are written. Use this to display or report the log location to users.
+
+**Returns:** `string` — the absolute path to the log directory.
+
+```typescript
+const logDir = this.getLogDirectory();
+this.info("Logs are at", { path: logDir });
+```
